@@ -39,6 +39,9 @@ interface SpeechEngine {
      */
     val currentLanguage: String get() = "en"
 
+    /** Whether to apply the legacy Latin, Cyrillic and Greek script heuristic. */
+    val usesScriptHallucinationFilter: Boolean get() = true
+
     /**
      * Sets the active language for inference.
      *
@@ -65,6 +68,9 @@ interface SpeechEngine {
      */
     fun setLanguageConstraints(tags: List<String>) { /* no-op by default */
     }
+
+    /** Language of the latest transcription, when exposed by the engine. */
+    val lastTranscriptionLanguage: String? get() = null
 
     /**
      * Releases all native ONNX sessions and frees memory.

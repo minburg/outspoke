@@ -110,7 +110,7 @@ object ModelRegistry {
 
     //    val all: List<ModelInfo> = listOf(parakeetV3, voxtralMini, whisperLargeV3Turbo)
     val all: List<ModelInfo> =
-        listOf(parakeetUltra, parakeetV3, orukeet) // for now removed voxtralMini and whisperLargeV3Turbo as I could not get it to run on-device within reasonable resource limits
+        listOf(parakeetUltra, parakeetV3, orukeet) + TinyAsrPack.entries.map { it.modelInfo() }
 
     private val byId: Map<ModelId, ModelInfo> = all.associateBy { it.id }
 

@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import dev.brgr.outspoke.settings.model.ModelId
+import dev.brgr.outspoke.settings.model.TinyAsrPack
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -101,6 +102,21 @@ class AppPreferences(private val context: Context) {
 
     suspend fun setSelectedModelId(modelId: ModelId) {
         context.dataStore.edit { prefs -> prefs[keySelectedModelId] = modelId.name }
+    }
+
+    private val tinyAsrLanguageKeys = TinyAsrPack.entries.associateWith {
+        stringPreferencesKey("speech_language_${it.id.storageDirName}")
+    }
+
+    val tinyAsrLanguages: Flow<Map<ModelId, String>> = context.dataStore.data.map { prefs ->
+        tinyAsrLanguageKeys.entries.associate { (pack, key) ->
+            pack.id to pack.languageOrDefault(prefs[key])
+        }
+    }
+
+    suspend fun setTinyAsrLanguage(model: ModelId, language: String) {
+        val pack = TinyAsrPack.forModel(model) ?: return
+        context.dataStore.edit { it[tinyAsrLanguageKeys.getValue(pack)] = pack.languageOrDefault(language) }
     }
 
     private val keyPostprocessingEnabled = booleanPreferencesKey("postprocessing_enabled")

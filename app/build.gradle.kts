@@ -1,5 +1,7 @@
 import com.android.build.api.dsl.ApplicationExtension
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.gradle.process.ExecOperations
+import javax.inject.Inject
 import java.io.BufferedOutputStream
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
@@ -15,6 +17,7 @@ configure<ApplicationExtension> {
     compileSdk = 37
     // Compose 1.13 (compose-bom 2026.11.01) requires API 37.1+ to compile against.
     compileSdkMinor = 1
+    ndkVersion = "29.0.14206865"
 
     defaultConfig {
         applicationId = "dev.brgr.outspoke"
@@ -89,8 +92,64 @@ val abiVersionCodes = mapOf(
     "x86_64"      to 4
 )
 
+abstract class BuildTinyAsr @Inject constructor(private val execOperations: ExecOperations) : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sources: DirectoryProperty
+
+    @get:Internal
+    abstract val ndk: DirectoryProperty
+
+    @get:LocalState
+    abstract val cargoOutput: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val jniOutput: DirectoryProperty
+
+    @TaskAction
+    fun build() {
+        val sourceDir = sources.get().asFile
+        val cargoDir = cargoOutput.get().asFile
+        val clang = ndk.get().dir("toolchains/llvm/prebuilt").asFile.listFiles()
+            .orEmpty()
+            .flatMap { host -> listOf(File(host, "bin/clang"), File(host, "bin/clang.exe")) }
+            .firstOrNull { it.isFile }
+            ?: error("Install Android NDK 29.0.14206865 to build TinyASR.")
+        execOperations.exec {
+            workingDir(sourceDir.resolve("upstream"))
+            commandLine(
+                "cargo", "+stable", "build", "--offline", "--locked", "--release",
+                "--features", "c-api", "--target", "aarch64-linux-android",
+                "--target-dir", cargoDir.absolutePath,
+            )
+        }
+        val abiDir = jniOutput.get().dir("arm64-v8a").asFile
+        abiDir.mkdirs()
+        execOperations.exec {
+            workingDir(sourceDir)
+            commandLine(
+                clang.absolutePath, "--target=aarch64-linux-android30",
+                "-shared", "-fPIC", "-O2", "-Wall", "-Wextra", "-Wl,--no-undefined",
+                "-Wl,-z,max-page-size=16384", "-Wl,-soname,liboutspoke_tinyasr.so",
+                "-Iupstream/include", "tinyasr_jni.c",
+                cargoDir.resolve("aarch64-linux-android/release/libtinyasr.a").absolutePath,
+                "-ldl", "-lm", "-llog", "-o", abiDir.resolve("liboutspoke_tinyasr.so").absolutePath,
+            )
+        }
+    }
+}
+
+val ndkDirectory = androidComponents.sdkComponents.ndkDirectory
+val buildTinyAsr = tasks.register<BuildTinyAsr>("buildTinyAsr") {
+    sources.set(layout.projectDirectory.dir("src/main/native/tinyasr"))
+    ndk.set(ndkDirectory)
+    cargoOutput.set(layout.buildDirectory.dir("intermediates/tinyasr/cargo"))
+    jniOutput.set(layout.buildDirectory.dir("generated/tinyasr/jniLibs"))
+}
+
 androidComponents {
     onVariants { variant ->
+        variant.sources.jniLibs?.addGeneratedSourceDirectory(buildTinyAsr, BuildTinyAsr::jniOutput)
         variant.outputs.forEach { output ->
             val abiFilter = output.filters
                 .firstOrNull {

@@ -31,3 +31,6 @@
 -dontwarn okhttp3.**
 -dontwarn okio.**
 
+
+# TinyASR JNI methods bind by their JVM class and method names.
+-keep class dev.brgr.outspoke.inference.TinyAsrNative { *; }

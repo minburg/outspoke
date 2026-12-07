@@ -15,6 +15,21 @@ enum class ModelId(val storageDirName: String) {
     ORUKEET("orukeet"),
     VOXTRAL_MINI("voxtral-mini-4b"),
     WHISPER_SMALL("whisper-small-int8"),
+    TINY_ASR_ARABIC("tinyasr-arabic"),
+    TINY_ASR_EN_RU_UK("tinyasr-en-ru-uk"),
+    TINY_ASR_EN_ES_IT_PT("tinyasr-en-es-it-pt"),
+    TINY_ASR_UZBEK("tinyasr-uzbek"),
+    TINY_ASR_EN_FA("tinyasr-en-fa"),
+    TINY_ASR_EN_KM("tinyasr-en-km"),
+    TINY_ASR_ID_MS("tinyasr-id-ms"),
+    TINY_ASR_FR_DE("tinyasr-fr-de"),
+    TINY_ASR_CHINESE("tinyasr-chinese"),
+    TINY_ASR_TR_AZ("tinyasr-tr-az"),
+    TINY_ASR_HI_MR_UR("tinyasr-hi-mr-ur"),
+    TINY_ASR_PL_CS_SK("tinyasr-pl-cs-sk"),
+    TINY_ASR_BG_SR_HR_BS_SL_MK("tinyasr-bg-sr-hr-bs-sl-mk"),
+    TINY_ASR_KOREAN("tinyasr-korean"),
+    TINY_ASR_VIETNAMESE("tinyasr-vietnamese"),
     ;
 
     companion object {

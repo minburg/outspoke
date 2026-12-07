@@ -24,6 +24,21 @@ import org.junit.Test
  */
 class InferenceRepositoryPipelineTest {
 
+    @Test
+    fun `engines with multilingual script support preserve Arabic and Chinese`() = runTest {
+        for (text in listOf("مرحبا بالعالم", "你好世界")) {
+            val fake = FakeSpeechEngine(listOf(TranscriptResult.Partial(text)))
+            val engine = object : SpeechEngine by fake {
+                override val usesScriptHallucinationFilter = false
+            }
+            val results = InferenceRepository(engine)
+                .transcribe(silentAudioFlow(3), postprocessingEnabled = false)
+                .toList()
+            assertThat(results.filterIsInstance<TranscriptResult.Final>().last().text)
+                .isEqualTo(text)
+        }
+    }
+
     /**
      * Stride 1 produces the engine's leading-comma artefact (", jetzt sehr gut ausgeben..").
      * [cleanTranscript] must strip the comma and trailing dots so no Partial ever starts
