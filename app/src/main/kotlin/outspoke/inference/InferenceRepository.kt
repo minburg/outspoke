@@ -1271,6 +1271,9 @@ class InferenceRepository(
     private val grammarCorrector: GrammarCorrector = NoOpGrammarCorrector,
 ) {
 
+    private fun isEngineScriptHallucination(text: String): Boolean =
+        engine.usesScriptHallucinationFilter && isScriptHallucination(text, engine.currentLanguage)
+
     /**
      * Bounded cache of per-word acoustic alternatives, populated at decode time by the
      * Parakeet streaming path (top-K token swaps + bounded local beam over low-confidence
@@ -1697,7 +1700,7 @@ class InferenceRepository(
             else raw
             if (cleaned.isBlank()) return
             val confidence = utteranceConfidence()
-            val toSend = if (isScriptHallucination(cleaned, engine.currentLanguage)) {
+            val toSend = if (isEngineScriptHallucination(cleaned)) {
                 val stripped = stripScriptHallucinations(cleaned, engine.currentLanguage)
                 if (stripped == null) return
                 TranscriptResult.Partial(stripped, confidence = confidence)
@@ -1847,7 +1850,7 @@ class InferenceRepository(
                 Log.d(TAG, "[FINAL] clean = Final(\"$finalText\")")
             }
             val base = TranscriptResult.Final(finalText, isUtteranceBoundary = isUtteranceBoundary, confidence = confidence)
-            val toSend = if (isScriptHallucination(finalText, engine.currentLanguage)) {
+            val toSend = if (isEngineScriptHallucination(finalText)) {
                 val stripped = stripScriptHallucinations(finalText, engine.currentLanguage)
                 if (stripped == null) {
                     Log.w(TAG, "[FINAL] entirely non-script after strip — suppressing")
@@ -2057,11 +2060,7 @@ class InferenceRepository(
                     val cleanedText = (cleaned as? TranscriptResult.Final)?.text
                     // E3: strip non-script artefacts from the final instead of discarding the
                     // whole sentence. Only emit a Failure when nothing alphanumeric survives.
-                    val toSend = if (cleanedText != null && isScriptHallucination(
-                            cleanedText,
-                            language = engine.currentLanguage
-                        )
-                    ) {
+                    val toSend = if (cleanedText != null && isEngineScriptHallucination(cleanedText)) {
                         val stripped = stripScriptHallucinations(cleanedText, language = engine.currentLanguage)
                         if (stripped != null) {
                             Log.w(TAG, "[HALLUCINATION] stripped non-script chars from boundary final (${cleanedText.length} → ${stripped.length} chars)")
@@ -2164,7 +2163,7 @@ class InferenceRepository(
                 // nothing alphanumeric survives the strip, the partial collapses to blank
                 // and is handled by the blank-stride branch below — never as a Failure,
                 // which would abort the whole recording on one bad token.
-                val hallucinated = isScriptHallucination(structuralTextRaw, language = engine.currentLanguage)
+                val hallucinated = isEngineScriptHallucination(structuralTextRaw)
                 val structuralText = if (hallucinated)
                     stripScriptHallucinations(structuralTextRaw, language = engine.currentLanguage) ?: ""
                 else structuralTextRaw
@@ -2547,7 +2546,7 @@ class InferenceRepository(
             // E3: strip non-script artefacts from the final instead of discarding the whole
             // sentence. Only emit a Failure when nothing alphanumeric survives the strip.
             val finalToSend =
-                if (finalText != null && isScriptHallucination(finalText, language = engine.currentLanguage)) {
+                if (finalText != null && isEngineScriptHallucination(finalText)) {
                     val stripped = stripScriptHallucinations(finalText, language = engine.currentLanguage)
                     if (stripped != null) {
                         Log.w(TAG, "[HALLUCINATION] stripped non-script chars from final (${finalText.length} → ${stripped.length} chars)")

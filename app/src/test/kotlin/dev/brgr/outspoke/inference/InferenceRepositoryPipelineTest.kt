@@ -31,6 +31,21 @@ class InferenceRepositoryPipelineTest {
      * the test concept Bug A trace.
      */
     @Test
+    fun `engines with multilingual script support preserve Arabic and Chinese`() = runTest {
+        for (text in listOf("مرحبا بالعالم", "你好世界")) {
+            val fake = FakeSpeechEngine(listOf(TranscriptResult.Partial(text)))
+            val engine = object : SpeechEngine by fake {
+                override val usesScriptHallucinationFilter = false
+            }
+            val results = InferenceRepository(engine)
+                .transcribe(silentAudioFlow(3), postprocessingEnabled = false)
+                .toList()
+            assertThat(results.filterIsInstance<TranscriptResult.Final>().last().text)
+                .isEqualTo(text)
+        }
+    }
+
+    @Test
     fun `leading comma is stripped before emitting partial`() = runTest {
         val engine = FakeSpeechEngine(
             listOf(

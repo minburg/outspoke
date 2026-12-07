@@ -187,6 +187,16 @@ class InferenceService : LifecycleService() {
             }
         }
 
+        lifecycleScope.launch(Dispatchers.Default) {
+            AppPreferences(applicationContext).tinyAsrLanguages.distinctUntilChanged().collect {
+                engineLoadMutex.withLock {
+                    val engine = currentEngine as? TinyAsrEngine ?: return@withLock
+                    val preferences = AppPreferences(applicationContext).tinyAsrLanguages.first()
+                    preferences[loadedModelId]?.let(engine::setLanguage)
+                }
+            }
+        }
+
         // Keep the model warm across keyboard hide/show and brief app
         // switches by staying bound (the IME no longer unbinds on idle). To avoid being
         // OOM-killed with ~700 MB resident, proactively close the engine when the OS
@@ -375,6 +385,9 @@ class InferenceService : LifecycleService() {
                 val engine = SpeechEngineFactory.create(modelId)
                 loadingEngine = engine
                 engine.load(modelDir)
+                if (engine is TinyAsrEngine) {
+                    AppPreferences(applicationContext).tinyAsrLanguages.first()[modelId]?.let(engine::setLanguage)
+                }
 
                 loadedModelId = modelId
                 currentEngine = engine

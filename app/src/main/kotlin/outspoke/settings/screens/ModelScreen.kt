@@ -17,6 +17,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.brgr.outspoke.R
+import dev.brgr.outspoke.inference.TinyAsrEngine
 import dev.brgr.outspoke.settings.model.*
 import dev.brgr.outspoke.ui.theme.LocalOutspokeStatusColors
 import dev.brgr.outspoke.ui.theme.LocalOutspokeSurfaceRoles
@@ -35,6 +36,11 @@ fun ModelScreen(
 ) {
     val modelStates by viewModel.modelStates.collectAsState()
     val selectedModel by viewModel.selectedModelId.collectAsState()
+    val tinyAsrLanguages by viewModel.tinyAsrLanguages.collectAsState()
+    val availableModels = remember {
+        if (TinyAsrEngine.isSupportedDevice()) ModelRegistry.all
+        else ModelRegistry.all.filter { TinyAsrPack.forModel(it.id) == null }
+    }
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(viewModel) {
@@ -57,6 +63,9 @@ fun ModelScreen(
             onDelete = { viewModel.deleteModel(it) },
             onRetry = { viewModel.startDownload(it) },
             onSelect = { viewModel.selectModel(it) },
+            availableModels = availableModels,
+            tinyAsrLanguages = tinyAsrLanguages,
+            onLanguageChange = viewModel::setTinyAsrLanguage,
         )
     }
 }
@@ -72,6 +81,9 @@ internal fun ModelListContent(
     onRetry: (ModelId) -> Unit,
     onSelect: (ModelId) -> Unit,
     modifier: Modifier = Modifier,
+    availableModels: List<ModelInfo> = ModelRegistry.all,
+    tinyAsrLanguages: Map<ModelId, String> = emptyMap(),
+    onLanguageChange: (ModelId, String) -> Unit = { _, _ -> },
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -91,7 +103,7 @@ internal fun ModelListContent(
             )
         }
 
-        items(ModelRegistry.all, key = { it.id.name }) { modelInfo ->
+        items(availableModels, key = { it.id.name }) { modelInfo ->
             val state = modelStates[modelInfo.id] ?: ModelState.NotDownloaded
             val isSelected = selectedModel == modelInfo.id
             ModelCard(
@@ -103,6 +115,8 @@ internal fun ModelListContent(
                 onDelete = { onDelete(modelInfo.id) },
                 onRetry = { onRetry(modelInfo.id) },
                 onSelect = { onSelect(modelInfo.id) },
+                language = tinyAsrLanguages[modelInfo.id],
+                onLanguageChange = { onLanguageChange(modelInfo.id, it) },
             )
         }
     }
@@ -118,6 +132,8 @@ private fun ModelCard(
     onDelete: () -> Unit,
     onRetry: () -> Unit,
     onSelect: () -> Unit,
+    language: String? = null,
+    onLanguageChange: (String) -> Unit = {},
 ) {
     // Selection is communicated by the "Active model" chip and its check glyph below,
     // not by card chrome - every card keeps the same hairline + fill so the list stays
@@ -158,8 +174,37 @@ private fun ModelCard(
                 is ModelState.NotDownloaded -> NotDownloadedActions(modelInfo, onDownload)
                 is ModelState.Downloading ->
                     DownloadingActions(state.progressFraction, modelInfo.approximateSizeMb, onCancel)
-                is ModelState.Ready -> ReadyActions(isSelected, onSelect, onDelete)
+                is ModelState.Ready -> {
+                    val pack = TinyAsrPack.forModel(modelInfo.id)
+                    if (pack != null && pack.languageTags.size > 1) {
+                        TinyAsrLanguagePicker(pack, pack.languageOrDefault(language), onLanguageChange)
+                    }
+                    ReadyActions(isSelected, onSelect, onDelete)
+                }
                 is ModelState.Corrupted -> CorruptedActions(onRetry)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TinyAsrLanguagePicker(pack: TinyAsrPack, language: String, onChange: (String) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val autoLabel = stringResource(R.string.model_language_auto)
+    val label = if (language == "auto") autoLabel else TinyAsrPack.languageName(language)
+    Box {
+        OutlinedButton(onClick = { expanded = true }) {
+            Text(stringResource(R.string.model_language_format, label))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            for (tag in listOf("auto") + pack.languageTags) {
+                DropdownMenuItem(
+                    text = { Text(if (tag == "auto") autoLabel else TinyAsrPack.languageName(tag)) },
+                    onClick = {
+                        expanded = false
+                        onChange(tag)
+                    },
+                )
             }
         }
     }

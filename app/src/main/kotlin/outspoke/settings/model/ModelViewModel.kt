@@ -26,6 +26,13 @@ private const val TAG = "ModelViewModel"
 class ModelViewModel(application: Application) : AndroidViewModel(application) {
 
     private val prefs = AppPreferences(application)
+    val tinyAsrLanguages = prefs.tinyAsrLanguages.stateIn(
+        viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap(),
+    )
+
+    fun setTinyAsrLanguage(model: ModelId, language: String) {
+        viewModelScope.launch { prefs.setTinyAsrLanguage(model, language) }
+    }
 
     private val _modelStates = MutableStateFlow(
         // Eagerly check on-disk state so the UI is correct on first render.

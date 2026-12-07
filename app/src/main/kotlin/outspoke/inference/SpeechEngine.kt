@@ -39,6 +39,9 @@ interface SpeechEngine {
      */
     val currentLanguage: String get() = "en"
 
+    /** Whether to apply the legacy Latin, Cyrillic and Greek script heuristic. */
+    val usesScriptHallucinationFilter: Boolean get() = true
+
     /**
      * Sets the active language for inference.
      *

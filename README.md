@@ -50,7 +50,7 @@ It uses NVIDIA's [Parakeet-TDT v3](https://huggingface.co/nvidia/parakeet-tdt-0.
 | Free storage | ~750 MB (for ASR model files) + up to ~8 MB per language for optional word-correction packs |
 | Permissions | `RECORD_AUDIO`, `INTERNET` (model download only), `POST_NOTIFICATIONS` |
 
-> The `INTERNET` permission is used for the one-time ASR model download from Hugging Face, and optionally for downloading word-correction language packs (~8 MB per language, only if you enable the feature). After both are downloaded, the keyboard works fully offline.
+> The `INTERNET` permission is used for the one-time ASR model download from Hugging Face or GitHub, and optionally for downloading word-correction language packs (~8 MB per language, only if you enable the feature). After both are downloaded, the keyboard works fully offline.
 
 ---
 
@@ -162,6 +162,16 @@ The repository and IME layers don't need to change.
 
 ---
 
+## TinyASR model packs
+
+On ARM64 Android, open **Speech Recognition Models** and download a TinyASR
+pack. Outspoke fetches its speech weights and Silero VAD from the pinned
+[TinyASR repository](https://github.com/dkaraush/tinyasr/tree/e4faba513ab85def7327b09df39feb0edb06e3d6).
+The same Arabic pack contains the generic Arabic model option and its dialect
+options. Multilingual packs offer a **Language** selector. **Auto** chooses
+among the languages or dialects inside the active pack. After the download,
+the keyboard transcribes without an internet connection.
+
 ## Building from Source
 
 ```bash
@@ -170,13 +180,21 @@ cd outspoke
 ./gradlew assembleRelease
 ```
 
-**Requirements:** JDK 17 to run the build (code targets Java 11; the Gradle wrapper is included), Android 11 (API 30) or later on device; the build compiles against API 37 (`compileSdk` 37 with `compileSdkMinor` 1, `minSdk` 30, `targetSdk` 37).
+The Gradle daemon uses JDK 25 and app code targets Java 11. Install Android SDK
+37.1, Android NDK 29.0.14206865, and Rust stable with the Android ARM64 target.
+
+```bash
+sdkmanager "platforms;android-37.1" "build-tools;36.0.0" "ndk;29.0.14206865"
+rustup target add --toolchain stable aarch64-linux-android
+```
+
+The APK requires Android 11 (API 30) or later.
 
 A debug build for sideloading:
 
 ```bash
 ./gradlew assembleDebug
-# APK: app/build/outputs/apk/debug/app-debug.apk
+# ARM64 APK: app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
 ```
 
 ---
@@ -186,7 +204,7 @@ A debug build for sideloading:
 | Permission | Why |
 |---|---|
 | `RECORD_AUDIO` | Capturing microphone input for speech recognition |
-| `INTERNET` | One-time ASR model download from Hugging Face (~700 MB); optional word-correction language pack downloads from [minburg/outspoke-data](https://github.com/minburg/outspoke-data) (~8 MB per language) |
+| `INTERNET` | One-time ASR model download from Hugging Face or GitHub, and optional word-correction language pack downloads from [minburg/outspoke-data](https://github.com/minburg/outspoke-data) (~8 MB per language) |
 | `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_MICROPHONE` | Keeping the inference engine alive while the keyboard is in use |
 | `POST_NOTIFICATIONS` | Showing the required foreground service notification |
 
@@ -196,10 +214,10 @@ No permission is used for any purpose beyond what is listed above.
 
 ## Privacy
 
-- Audio stays on your device - all recognition runs locally via ONNX Runtime.
+- Audio stays on your device. Recognition runs locally via ONNX Runtime or TinyASR.
 - No analytics, crash reporters, or third-party SDKs are included.
 - No accounts or sign-in of any kind.
-- The only network access is the one-time ASR model download from Hugging Face, and optional word-correction language pack downloads from [minburg/outspoke-data](https://github.com/minburg/outspoke-data). Both can be done manually if preferred (see [manual model installation](../../wiki/Manual-Model-Installation)).
+- The only network access is the one-time ASR model download from Hugging Face or GitHub, and optional word-correction language pack downloads from [minburg/outspoke-data](https://github.com/minburg/outspoke-data). Both can be done manually if preferred (see [manual model installation](../../wiki/Manual-Model-Installation)).
 - Word-correction language packs are downloaded only when explicitly enabled by the user and only from the project-owned repository above. No data is sent anywhere — correction runs fully on-device.
 
 ---
