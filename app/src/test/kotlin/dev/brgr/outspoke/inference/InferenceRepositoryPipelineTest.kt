@@ -24,12 +24,6 @@ import org.junit.Test
  */
 class InferenceRepositoryPipelineTest {
 
-    /**
-     * Stride 1 produces the engine's leading-comma artefact (", jetzt sehr gut ausgeben..").
-     * [cleanTranscript] must strip the comma and trailing dots so no Partial ever starts
-     * with a comma - preventing the cascading TextInjector alignment failures described in
-     * the test concept Bug A trace.
-     */
     @Test
     fun `engines with multilingual script support preserve Arabic and Chinese`() = runTest {
         for (text in listOf("مرحبا بالعالم", "你好世界")) {
@@ -45,6 +39,12 @@ class InferenceRepositoryPipelineTest {
         }
     }
 
+    /**
+     * Stride 1 produces the engine's leading-comma artefact (", jetzt sehr gut ausgeben..").
+     * [cleanTranscript] must strip the comma and trailing dots so no Partial ever starts
+     * with a comma - preventing the cascading TextInjector alignment failures described in
+     * the test concept Bug A trace.
+     */
     @Test
     fun `leading comma is stripped before emitting partial`() = runTest {
         val engine = FakeSpeechEngine(

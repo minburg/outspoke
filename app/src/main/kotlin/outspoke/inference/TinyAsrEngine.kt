@@ -25,6 +25,8 @@ internal class TinyAsrEngine(private val pack: TinyAsrPack) : SpeechEngine {
     override val currentLanguage: String
         get() = language.takeUnless { it == "auto" } ?: detectedLanguage
 
+    override val lastTranscriptionLanguage: String get() = currentLanguage
+
     override val usesScriptHallucinationFilter = false
 
     override fun setLanguage(tag: String) {

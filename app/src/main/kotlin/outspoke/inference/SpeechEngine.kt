@@ -69,6 +69,9 @@ interface SpeechEngine {
     fun setLanguageConstraints(tags: List<String>) { /* no-op by default */
     }
 
+    /** Language of the latest transcription, when exposed by the engine. */
+    val lastTranscriptionLanguage: String? get() = null
+
     /**
      * Releases all native ONNX sessions and frees memory.
      * Safe to call even if [load] was never invoked.

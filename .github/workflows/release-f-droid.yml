@@ -23,11 +23,14 @@ jobs:
           distribution: 'temurin'
           cache: gradle
 
-      - name: Set up TinyASR Android toolchain
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-37.1 build-tools;36.0.0 ndk;29.0.14206865'
+
+      - name: Install Rust Android target
         run: |
           rustup toolchain install stable --profile minimal --no-self-update
           rustup target add --toolchain stable aarch64-linux-android
-          sdkmanager "ndk;29.0.14206865"
 
       - name: Validate Gradle wrapper checksum
         uses: gradle/actions/wrapper-validation@v5
@@ -64,11 +67,14 @@ jobs:
           distribution: 'temurin'
           cache: gradle
 
-      - name: Set up TinyASR Android toolchain
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platforms;android-37.1 build-tools;36.0.0 ndk;29.0.14206865'
+
+      - name: Install Rust Android target
         run: |
           rustup toolchain install stable --profile minimal --no-self-update
           rustup target add --toolchain stable aarch64-linux-android
-          sdkmanager "ndk;29.0.14206865"
 
       - name: Validate Gradle wrapper checksum
         uses: gradle/actions/wrapper-validation@v5
