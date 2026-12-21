@@ -18,6 +18,15 @@ private const val PARAKEET_ULTRA_ROOT =
 private const val ORUKEET_BASE =
     "https://huggingface.co/ysdede/orukeet-0.6b-onnx/resolve/main"
 
+// NVIDIA Parakeet Unified EN 0.6B (English-only FastConformer RNN-T).
+// Dynamic INT8 encoder & decoder_joint come from eschmidbauer's NeMo ONNX export;
+// matching NeMo 128-mel preprocessor, vocab.txt (blank=1024), and config.json come from
+// mrfakename's browser bundle export (same upstream weights/decoder_joint SHA-256).
+private const val PARAKEET_UNIFIED_EN_BASE =
+    "https://huggingface.co/eschmidbauer/parakeet-unified-en-0.6b-onnx/resolve/main/onnx_int8"
+private const val PARAKEET_UNIFIED_EN_AUX =
+    "https://huggingface.co/mrfakename/parakeet-unified-ONNX/resolve/main"
+
 // ONNX model files are under /onnx/; tokenizer + config files are at the repo root.
 private const val VOXTRAL_BASE =
     "https://huggingface.co/onnx-community/Voxtral-Mini-4B-Realtime-2602-ONNX/resolve/main/onnx"
@@ -110,10 +119,8 @@ object ModelRegistry {
 
     //    val all: List<ModelInfo> = listOf(parakeetV3, voxtralMini, whisperLargeV3Turbo)
     val all: List<ModelInfo> =
-        listOf(parakeetUltra, parakeetV3, orukeet) // for now removed voxtralMini and whisperLargeV3Turbo as I could not get it to run on-device within reasonable resource limits
-
-    private val byId: Map<ModelId, ModelInfo> = all.associateBy { it.id }
-
+        listOf(parakeetUltra, parakeetUnifiedEn, parakeetV3, orukeet) // for now removed voxtralMini and whisperLargeV3Turbo as I could not get it to run on-device within reasonable resource limits
+        
     /** Returns the [ModelInfo] for [id], throwing if the ID is not registered. */
     operator fun get(id: ModelId): ModelInfo =
         byId[id] ?: error("ModelRegistry: unknown ModelId $id")
@@ -257,6 +264,62 @@ private val orukeet = ModelInfo(
         "encoder-model.int8.onnx",
         "decoder_joint-model.int8.onnx",
         "nemo128.onnx",
+        "config.json",
+        "vocab.txt",
+    ),
+)
+
+
+// Parakeet Unified EN 0.6B: NVIDIA's dedicated English-only FastConformer RNN-T model.
+// File sizes verified via HuggingFace API:
+//   encoder.int8.onnx         654 040 125 B ≈ 624 MB
+//   decoder_joint.int8.onnx     8 995 073 B ≈   9 MB
+//   preprocessor.onnx             136 430 B ≈ 0.1 MB
+//   vocab.txt + config.json                 ≈ 0.01 MB
+// Total ≈ 633 MB. Engine: ParakeetEngine (RNN-T mode: numDurations == 0, blankId == 1024).
+private val parakeetUnifiedEn = ModelInfo(
+    id = ModelId.PARAKEET_UNIFIED_EN,
+    displayName = "Parakeet Unified EN 0.6B",
+    description = "NVIDIA's dedicated English-only FastConformer RNN-T model (0.6B). " +
+            "All model capacity focuses solely on English accuracy, punctuation, and capitalization.",
+    approximateSizeMb = 633,
+    source = DownloadSource.Files(
+        baseUrl = PARAKEET_UNIFIED_EN_BASE,
+        files = listOf(
+            RemoteFile(
+                filename = "encoder.int8.onnx",
+                sizeFraction = 0.98f,
+                sha256 = "8c430baee5a815b4ceee861f5f51b5b44db5836623ab2bfe9d0386e57b3f25ab",
+            ),
+            RemoteFile(
+                filename = "decoder_joint.int8.onnx",
+                sizeFraction = 0.015f,
+                sha256 = "26a9f0ffb682cf2a712ac86e2e11b6da932f9860f70dc996841cba6392010b55",
+            ),
+            RemoteFile(
+                filename = "preprocessor.onnx",
+                sizeFraction = 0.002f,
+                sha256 = "e931b8a8361bfbda004ef8b21378049f7199faea6f99320058f89983eda05bfe",
+                urlOverride = "$PARAKEET_UNIFIED_EN_AUX/preprocessor.onnx",
+            ),
+            RemoteFile(
+                filename = "vocab.txt",
+                sizeFraction = 0.002f,
+                sha256 = null,
+                urlOverride = "$PARAKEET_UNIFIED_EN_AUX/vocab.txt",
+            ),
+            RemoteFile(
+                filename = "config.json",
+                sizeFraction = 0.001f,
+                sha256 = null,
+                urlOverride = "$PARAKEET_UNIFIED_EN_AUX/config.json",
+            ),
+        ),
+    ),
+    requiredFiles = listOf(
+        "encoder.int8.onnx",
+        "decoder_joint.int8.onnx",
+        "preprocessor.onnx",
         "config.json",
         "vocab.txt",
     ),

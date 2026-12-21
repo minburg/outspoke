@@ -364,20 +364,20 @@ class ParakeetEngine : SpeechEngine, ChunkStreamingEngine {
         env = OrtEnvironment.getEnvironment()
         val e = env!!
 
-        val prepFile = File(modelDir, "nemo128.onnx")
+        val prepFile = resolveModelFile(modelDir, "nemo128.onnx", "preprocessor.onnx")
         if (prepFile.exists()) {
             prepSession = e.createSession(prepFile.absolutePath, opts)
-            logSession("nemo128 (preprocessor)", prepSession!!)
+            logSession("${prepFile.name} (preprocessor)", prepSession!!)
         } else {
-            Log.w(TAG, "nemo128.onnx absent - will forward raw audio to encoder (shapes will mismatch)")
+            Log.w(TAG, "nemo128.onnx / preprocessor.onnx absent - will forward raw audio to encoder (shapes will mismatch)")
         }
 
-        encSession = e.createSession(File(modelDir, "encoder-model.int8.onnx").absolutePath, opts)
+        val encFile = resolveModelFile(modelDir, "encoder-model.int8.onnx", "encoder.int8.onnx")
+        encSession = e.createSession(encFile.absolutePath, opts)
         logSession("encoder", encSession!!)
 
-        decSession = e.createSession(
-            File(modelDir, "decoder_joint-model.int8.onnx").absolutePath, opts
-        )
+        val decFile = resolveModelFile(modelDir, "decoder_joint-model.int8.onnx", "decoder_joint.int8.onnx")
+        decSession = e.createSession(decFile.absolutePath, opts)
         logSession("decoder_joint", decSession!!)
 
         // vocab.txt format: "<token_text> <id>" (e.g. "▁like 2656").
@@ -884,8 +884,8 @@ class ParakeetEngine : SpeechEngine, ChunkStreamingEngine {
         var prevToken = state.prevToken
         var t = frameStart
         var maxIter = (frameEnd - frameStart) * 20 + 50   // per-range safety cap
-        var tokensAtFrame = 0             // per-frame guard against duration=0 loops
-        val maxTokensPerFrame = 30
+        var tokensAtFrame = 0             // per-frame guard against duration=0 / RNN-T loops
+        val maxTokensPerFrame = if (numDurations > 0) 30 else 10
         val maxHypothesis = 2000     // ~20-30 s of speech at typical token rate
 
         while (t < frameEnd && maxIter-- > 0 && hypothesis.size < maxHypothesis) {
@@ -1050,7 +1050,13 @@ class ParakeetEngine : SpeechEngine, ChunkStreamingEngine {
     /** Delegates to the pure [detokenizeNeMoTokens] with this engine's loaded vocabulary. */
     private fun detokenize(tokenIds: List<Int>): String =
         detokenizeNeMoTokens(tokenIds, vocabulary, blankId)
-
+        
+    /** Returns [primary] if it exists under [modelDir], otherwise [fallback]. */
+    private fun resolveModelFile(modelDir: File, primary: String, fallback: String): File {
+        val first = File(modelDir, primary)
+        return if (first.exists()) first else File(modelDir, fallback)
+    }
+    
     /**
      * Copies [source]'s float data into a new [OnnxTensor] so that the parent
      * `OrtSession.Result` can be safely closed before the tensor is consumed.
